@@ -53,12 +53,12 @@
     "node": ">= 24.0"
   },
   "peerDependencies": {
-    "webship-js": "^2.0.19"
+    "webship-js": "^2.0.20"
   },
   "devDependencies": {
     "socket.io-client": "4.8.1",
     "tsx": "^4.23.0",
-    "webship-js": "^2.0.19"
+    "webship-js": "^2.0.20"
   },
   "overrides": {
     "@cucumber/cucumber": "^12"

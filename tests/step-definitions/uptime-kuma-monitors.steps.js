@@ -17,19 +17,17 @@ async function addMonitor(world, type, name, fill) {
   const page = world.page;
   await page.goto(h.url(world, '/add'));
   await h.connected(page);
-  const typeSelect = page.getByLabel('Monitor Type', { exact: true }).filter({ visible: true }).first();
-  try {
-    await typeSelect.waitFor({ timeout: h.WAIT.page });
-  } catch {
+  // The form keeps hidden copies of its fields (the dialogs of the page): webship-js takes the one that is shown.
+  const typeLabel = page.getByLabel('Monitor Type', { exact: true });
+  if (!(await h.until(() => typeLabel.filter({ visible: true }).count(), (n) => n > 0, h.WAIT.page))) {
     throw h.failure(page, `Expected the form to add the "${name}" monitor, but the page shows none.`, {
       hint: 'the form is at /add, signed in: sign in to the monitoring dashboard first.',
     });
   }
-  await typeSelect.selectOption({ label: type });
-  // The form keeps hidden copies of its fields (the dialogs of the page): webship-js fills the one that is shown.
+  await (await webship.oneVisible(typeLabel)).selectOption({ label: type });
   await webship.fillField(page, 'Friendly Name', name, world);
   if (fill) await fill();
-  await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).first().click();
+  await (await webship.oneVisible(page.getByRole('button', { name: 'Save', exact: true }))).click();
   try {
     await h.monitorHeading(page, name).waitFor({ timeout: h.WAIT.page });
   } catch {
