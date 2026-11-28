@@ -51,14 +51,14 @@ async function database() {
   const res = await http('/setup-database', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dbConfig: { type: 'sqlite' } }) });
   if (res.status >= 400) throw new Error(`/setup-database answered ${res.status}: ${res.body.slice(0, 120)}`);
   say('The database is SQLite; the server starts again.');
+  // The app itself is up when its first page sends to its own pages (/setup, /dashboard), not to the database page.
   for (let i = 0; i < 90; i += 1) {
     await sleep(2000);
-    const again = await http('/setup-database-info').catch(() => ({ status: 0 }));
-    if (again.status === 200) {
-      try { if (!JSON.parse(again.body).needSetup) break; } catch { /* not ready */ }
-    }
-    if (again.status === 404) break;
+    const res = await fetch(`${base}/`, { redirect: 'manual' }).catch(() => null);
+    const to = res ? (res.headers.get('location') || '') : '';
+    if (res && res.status >= 300 && res.status < 400 && !/setup-database/.test(to)) return;
   }
+  throw new Error('The app did not start after its database was chosen (180 s).');
 }
 
 function connect() {
@@ -77,10 +77,31 @@ function connect() {
 }
 
 function emit(socket, event, ...args) {
+  return emitWithin(30000, socket, event, ...args);
+}
+
+function emitWithin(ms, socket, event, ...args) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${event}: no answer in 30 s`)), 30000);
+    const timer = setTimeout(() => reject(new Error(`${event}: no answer in ${ms / 1000} s`)), ms);
     socket.emit(event, ...args, (res) => { clearTimeout(timer); resolve(res); });
   });
+}
+
+// A socket the app answers on: just after its first start the app can take a connection before it handles events,
+// so a connection that does not answer needSetup in 10 s is closed and made again (six times at most).
+async function connectAnswering() {
+  for (let i = 1; ; i += 1) {
+    const conn = await connect();
+    try {
+      const need = await emitWithin(10000, conn.socket, 'needSetup');
+      return { ...conn, need };
+    } catch (e) {
+      conn.socket.close();
+      if (i >= 6) throw e;
+      say('The app does not answer yet; connecting again.');
+      await sleep(3000);
+    }
+  }
 }
 
 async function until(test, what, ms = 20000) {
@@ -111,9 +132,8 @@ const pushMonitor = (name) => ({
 
 (async () => {
   await database();
-  const { socket, state } = await connect();
+  const { socket, state, need } = await connectAnswering();
   try {
-    const need = await emit(socket, 'needSetup');
     if (need === true) {
       const res = await emit(socket, 'setup', username, password);
       if (!res || !res.ok) throw new Error(`setup: ${res && res.msg}`);
@@ -177,7 +197,8 @@ const pushMonitor = (name) => ({
     }
 
     // The status page "Shop status", with the group Services.
-    if (!Object.values(state.statusPages).some((p) => p.slug === 'shop')) {
+    const known = await emit(socket, 'getStatusPage', 'shop');
+    if (!known || !known.ok) {
       const res = await emit(socket, 'addStatusPage', 'Shop status', 'shop');
       if (!res || !res.ok) throw new Error(`addStatusPage: ${res && res.msg}`);
       say('The status page "Shop status" is made (slug shop).');
@@ -210,9 +231,10 @@ const pushMonitor = (name) => ({
     }
     const a = await emit(socket, 'addMonitorMaintenance', maintenance.id, [{ id: id('Payments API') }]);
     if (!a || !a.ok) throw new Error(`addMonitorMaintenance: ${a && a.msg}`);
-    // The status page's id is in the socket's list of status pages (the public API does not give it).
-    await until(() => Object.values(state.statusPages).some((p) => p.slug === 'shop'), 'The status page in the list');
-    const pageId = Object.values(state.statusPages).find((p) => p.slug === 'shop').id;
+    // The status page's id, which the socket gives (the public API does not).
+    const sp = await emit(socket, 'getStatusPage', 'shop');
+    if (!sp || !sp.ok || !sp.config || !sp.config.id) throw new Error(`getStatusPage: ${sp && sp.msg}`);
+    const pageId = sp.config.id;
     const b = await emit(socket, 'addMaintenanceStatusPage', maintenance.id, [{ id: pageId }]);
     if (!b || !b.ok) throw new Error(`addMaintenanceStatusPage: ${b && b.msg}`);
     say('"Database upgrade" covers Payments API, and shows on Shop status.');
