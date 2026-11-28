@@ -1,0 +1,110 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - 2.0.x
+  pull_request:
+    branches:
+      - 2.0.x
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The runs of a pull request share a group, so a newer push cancels the run
+# it supersedes. Every other run (a push to 2.0.x, a run started by hand)
+# gets a group of its own: it is never queued behind another run, and never
+# cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    # Two sites, each Uptime Kuma's official image on SQLite, set up at the run through the app's own first-run pages
+    # and its socket API, with the same fixtures:
+    #   v2   Uptime Kuma 2.5.12, the latest stable;
+    #   v1   Uptime Kuma 1.23.17, the last of the 1.x line.
+    # On each, the whole suite twice and the assertions that must fail. Uptime Kuma is drawn by JavaScript: there is no
+    # lane without it.
+    name: uptime-kuma-steps on the ${{ matrix.site }} site
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ['v2', 'v1']
+    env:
+      HEADLESS: 'true'
+      FORCE_COLOR: '1'
+      SITE: ${{ matrix.site }}
+      REPORT_NAME: cucumber_report-${{ matrix.site }}
+      WEBSHIP_REPORT_NAME: uptime-kuma-steps, the ${{ matrix.site }} site
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the JSDoc examples and feature steps against the step regexes
+        run: npm run test:examples
+
+      - name: Check that a feature named on the command line runs alone
+        run: npm run test:paths
+
+      - name: Run cucumber-js dry-run (ambiguity / undefined step check)
+        run: npx cucumber-js --dry-run
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      # The site's admin gets a password made for this run only, masked in the log and never written to a file.
+      - name: A password for the site's admin
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::${password}"
+          echo "UPTIME_KUMA_ADMIN_PASSWORD=${password}" >> "$GITHUB_ENV"
+
+      - name: Build the site
+        run: bash .github/scripts/build-site.sh "${SITE}"
+
+      - name: Run the test suite
+        run: npx cucumber-js
+
+      - name: Run the test suite again (it leaves the site as it found it)
+        run: npx cucumber-js
+
+      - name: Run the assertions that must fail
+        run: npm run test:must-fail
+
+      - name: The site's log
+        if: failure()
+        run: docker logs --tail 150 "uptime-kuma-steps-${SITE}"
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cucumber-report-${{ matrix.site }}
+          path: tests/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload failure screenshots and videos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots-${{ matrix.site }}
+          path: |
+            screenshots/
+            videos/
+          retention-days: 14
+          if-no-files-found: ignore
