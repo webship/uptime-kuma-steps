@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/uptime-kuma-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for Uptime Kuma, the self-hosted monitoring tool: signing in, monitors (added, paused, resumed, deleted; their state, uptime and heartbeats), pushes, the monitor list and the dashboard, toasts, status pages and maintenance, each waiting on what the app says over its socket, never a fixed time. For webship-js.",
   "main": "tests/step-definitions/uptime-kuma-helpers.js",
   "files": [
