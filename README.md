@@ -241,6 +241,10 @@ changed: when a badge turns after a push, how long a toast stays, what the Confi
 socket shows, when a maintenance reaches a monitor. The steps were written from that, and are proven on Uptime Kuma
 2.5.12 and 1.23.17, in English, with Chromium.
 
+## Sponsor
+
+Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
+
 ## License
 
 MIT
