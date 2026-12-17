@@ -2,6 +2,10 @@
 
 # uptime-kuma-steps
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/uptime-kuma-steps) · [GitHub](https://github.com/webship/uptime-kuma-steps) · [Issues](https://github.com/webship/uptime-kuma-steps/issues) · [Releases](https://github.com/webship/uptime-kuma-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/uptime-kuma-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for Uptime Kuma, the self-hosted monitoring tool, for
 [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD browser automation harness built on Playwright and
 Cucumber-js.
@@ -24,7 +28,7 @@ Proven on Uptime Kuma 2.5.12, the latest stable, and 1.23.17, the last of the 1.
 ## Install
 
 ```bash
-npm install --save-dev @webship-js/uptime-kuma-steps
+npm install --save-dev webship-js @webship-js/uptime-kuma-steps
 ```
 
 List its step definitions in `cucumber.js`, after webship-js's own, and name the admin account in its world
@@ -158,6 +162,16 @@ and fails a scenario on any error the page raises (see the findings for the one 
 `tests/step-definitions/uptime-kuma-helpers.js` holds the plumbing a project can require for its own steps: waiting for
 the socket (`connected`), finding and opening a monitor (`monitorItem`, `openMonitor`), its badge and its heartbeats,
 answering the Confirm modal (`answer`), and toasts.
+
+## Users and roles
+
+The accounts this suite signs in as, each with a real role of Uptime Kuma (the build makes them with its own tools).
+
+| User | Role in Uptime Kuma | What they can do |
+| --- | --- | --- |
+| `admin` | single account | Everything |
+
+Roles as Uptime Kuma documents them: https://github.com/louislam/uptime-kuma/issues/128
 
 ## The test account
 
